@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 退休財務快篩 - 專業顧問版</title>
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-navy: #0f172a;    
+            --accent-blue: #2563eb;     
+            --success-green: #059669;   
+            --line-green: #06C755;      /* LINE 品牌色 */
+            --danger-red: #dc2626;      
+            --bg-slate: #f1f5f9;        
+            --text-dark: #1e293b;
+            --text-muted: #64748b;
+            --card-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-slate);
+            color: var(--text-dark);
+            line-height: 1.6;
+            padding: 40px 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 850px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: var(--primary-navy);
+            letter-spacing: -0.025em;
+            margin-bottom: 12px;
+        }
+
+        .assumption-pill {
+            display: inline-flex;
+            gap: 12px;
+            background: #e2e8f0;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            padding: 6px 16px;
+            border-radius: 999px;
+            font-weight: 500;
+        }
+
+        .pill-item { display: flex; align-items: center; gap: 4px; }
+        .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-blue); }
+
+        .card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: var(--card-shadow);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 24px;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--primary-navy);
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+
+        .grid-inputs {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 8px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.2s;
+            background-color: #fff;
+        }
+
+        .input-group input:focus {
+            border-color: var(--accent-blue);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        /* 隱私權與勾選框 */
+        .checkbox-group {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-top: 10px;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .checkbox-group input {
+            margin-top: 4px;
+            width: 16px;
+            height: 16px;
+        }
+
+        .btn-calculate {
+            width: 100%;
+            background-color: var(--primary-navy);
+            color: #fff;
+            padding: 18px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            margin-top: 20px;
+        }
+
+        .btn-calculate:hover { background-color: #1e293b; }
+        .btn-calculate:active { transform: scale(0.98); }
+
+        .btn-note {
+            text-align: center;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 12px;
+            line-height: 1.4;
+        }
+
+        #error-msg {
+            color: var(--danger-red);
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-align: center;
+            margin-top: 10px;
+            display: none;
+        }
+
+        #result-area {
+            display: none;
+            animation: slideUp 0.5s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .stats-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-item {
+            padding: 20px;
+            background: #f8fafc;
+            border-radius: 12px;
+            border-left: 4px solid var(--accent-blue);
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary-navy);
+            margin-top: 4px;
+        }
+
+        .chart-box {
+            height: 350px;
+            margin-bottom: 40px;
+        }
+
+        .analysis-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .analysis-card { padding: 24px; border-radius: 12px; }
+        .analysis-card h3 { font-size: 1rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+
+        .direction-card { background-color: #f0fdf4; border: 1px solid #bbf7d0; }
+        .direction-card h3 { color: var(--success-green); }
+
+        .risk-card { background-color: #fef2f2; border: 1px solid #fecaca; }
+        .risk-card h3 { color: var(--danger-red); }
+
+        .analysis-list { list-style: none; font-size: 0.9rem; color: #475569; }
+        .analysis-list li { margin-bottom: 8px; position: relative; padding-left: 18px; }
+        .analysis-list li::before { content: "•"; position: absolute; left: 0; font-weight: bold; }
+
+        /* LINE 按鈕 */
+        .btn-line {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            background-color: var(--line-green);
+            color: #fff;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            text-decoration: none;
+            margin-top: 40px;
+            transition: opacity 0.2s;
+            box-shadow: 0 4px 12px rgba(6, 199, 85, 0.2);
+        }
+
+        .btn-line:hover { opacity: 0.9; }
+
+        @media (max-width: 640px) {
+            .analysis-section { grid-template-columns: 1fr; }
+            h1 { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>AI 退休財務精密快篩</h1>
+        <div class="assumption-pill">
+            <div class="pill-item"><span class="pill-dot"></span>預期投報 5%</div>
+            <div class="pill-item"><span class="pill-dot" style="background:var(--danger-red)"></span>預計通膨 2%</div>
+        </div>
+    </header>
+
+    <!-- 輸入區 -->
+    <div class="card">
+        <div class="card-title">財務基礎參數</div>
+        <div class="grid-inputs">
+            <div class="input-group">
+                <label>目前年齡</label>
+                <input type="number" id="currentAge" value="35">
+            </div>
+            <div class="input-group">
+                <label>預計退休年齡</label>
+                <input type="number" id="retirementAge" value="65">
+            </div>
+            <div class="input-group">
+                <label>目前總資產 (萬)</label>
+                <input type="number" id="currentSavings" value="200">
+            </div>
+            <div class="input-group">
+                <label>每月薪資淨收入 (萬)</label>
+                <input type="number" id="monthlyIncome" value="7">
+            </div>
+            <div class="input-group">
+                <label>目前每月生活支出 (萬)</label>
+                <input type="number" id="monthlyExpense" value="4">
+            </div>
+            <div class="input-group">
+                <label style="color: var(--accent-blue)">退休後預計每月支出 (萬)</label>
+                <input type="number" id="retirementExpense" value="5">
+            </div>
+        </div>
+
+        <div class="card-title" style="margin-top: 20px;">基本資料 (用於產生分析報告)</div>
+        <div class="grid-inputs">
+            <div class="input-group">
+                <label>姓名</label>
+                <input type="text" id="userName" placeholder="請輸入您的真實姓名">
+            </div>
+            <div class="input-group">
+                <label>Email</label>
+                <input type="email" id="userEmail" placeholder="例如：example@gmail.com">
+            </div>
+        </div>
+
+        <div class="checkbox-group">
+            <input type="checkbox" id="privacyAgree">
+            <label for="privacyAgree">
+                我已閱讀並同意 <a href="#" style="color: var(--accent-blue); text-decoration: none;">隱私權政策與個資告知事項</a>，並同意由專業顧問根據此分析結果提供後續財務優化建議。
+            </label>
+        </div>
+
+        <div id="error-msg">請填寫完整的姓名、Email 並勾選同意隱私條款</div>
+
+        <button class="btn-calculate" onclick="calculate()">執行專業財務分析</button>
+        <p class="btn-note">註：點擊執行後，系統將立即為您計算資產曲線。您的資料將受到加密保護，僅供本次 AI 財務分析及後續專業諮詢使用。</p>
+    </div>
+
+    <!-- 結果展示區 -->
+    <div id="result-area">
+        <div class="card">
+            <div class="stats-summary">
+                <div class="stat-item">
+                    <p class="stat-label">退休時預估資產</p>
+                    <p class="stat-value" id="resFinalAssets">0 萬</p>
+                </div>
+                <div class="stat-item">
+                    <p class="stat-label">可負擔月支出上限 (現值)</p>
+                    <p class="stat-value" id="resMaxAllowance">0 萬</p>
+                </div>
+                <div class="stat-item" id="statusCard">
+                    <p class="stat-label">財務安全評級</p>
+                    <p class="stat-value" id="resStatus">分析中</p>
+                </div>
+            </div>
+
+            <div class="chart-box">
+                <canvas id="mainChart"></canvas>
+            </div>
+
+            <div class="analysis-section">
+                <div class="analysis-card direction-card">
+                    <h3>💡 專業建議方向</h3>
+                    <ul class="analysis-list" id="directionList"></ul>
+                </div>
+                <div class="analysis-card risk-card">
+                    <h3>⚠️ 目前潛在風險</h3>
+                    <ul class="analysis-list" id="riskList"></ul>
+                </div>
+            </div>
+
+            <!-- LINE 預約按鈕 -->
+            <a href="https://line.me/R/ti/p/@yourid" target="_blank" class="btn-line">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M24 10.3c0-4.5-5.3-8.3-12-8.3S0 5.8 0 10.3c0 4 4.3 7.4 10.1 8.1l-.6 2.3c-.1.3.1.6.4.5l4.3-2.4c4.9-.7 9.8-3.5 9.8-8.2zm-15.8 4h-2.1c-.2 0-.4-.2-.4-.4v-4.4c0-.2.2-.4.4-.4s.4.2.4.4v4h1.7c.2 0 .4.2.4.4s-.2.4-.4.4zm2.9-.4c0 .2-.2.4-.4.4s-.4-.2-.4-.4v-4.4c0-.2.2-.4.4-.4s.4.2.4.4v4.4zm4.4 0c0 .2-.2.4-.4.4h-1.6c-.2 0-.4-.2-.4-.4v-4.4c0-.2.2-.4.4-.4s.4.2.4.4v3.6h1.2c.2 0 .4.2.4.4zm3.6-.4c0 .2-.2.4-.4.4h-1.6c-.2 0-.4-.2-.4-.4v-4.4c0-.2.2-.4.4-.4s.4.2.4.4v1.6h1.2c.2 0 .4.2.4.4s-.2.4-.4.4h-1.2v1.2h1.2c.2 0 .4.2.4.4s-.2.4-.4.4z"></path></svg>
+                加 LINE 預約一對一深度解說
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+    let chartInstance = null;
+
+    function calculate() {
+        // 驗證邏輯
+        const userName = document.getElementById('userName').value.trim();
+        const userEmail = document.getElementById('userEmail').value.trim();
+        const privacyAgree = document.getElementById('privacyAgree').checked;
+        const errorMsg = document.getElementById('error-msg');
+
+        if (!userName || !userEmail || !privacyAgree) {
+            errorMsg.style.display = 'block';
+            return;
+        } else {
+            errorMsg.style.display = 'none';
+        }
+
+        const curAge = parseInt(document.getElementById('currentAge').value);
+        const retAge = parseInt(document.getElementById('retirementAge').value);
+        const curSave = parseFloat(document.getElementById('currentSavings').value);
+        const monInc = parseFloat(document.getElementById('monthlyIncome').value);
+        const monExp = parseFloat(document.getElementById('monthlyExpense').value);
+        const retExpToday = parseFloat(document.getElementById('retirementExpense').value);
+
+        if (!curAge || !retAge || retAge <= curAge) return;
+
+        const roi = 0.05; 
+        const inf = 0.02; 
+        const endAge = 90;
+
+        let labels = [];
+        let data = [];
+        let currentTotal = curSave;
+        let assetsAtRetirement = 0;
+        
+        for (let age = curAge; age <= endAge; age++) {
+            labels.push(age + '歲');
+            const inflationFactor = Math.pow(1 + inf, age - curAge);
+            
+            if (age < retAge) {
+                const inflatedInc = monInc * 12 * inflationFactor;
+                const inflatedExp = monExp * 12 * inflationFactor;
+                const annualSave = inflatedInc - inflatedExp;
+                currentTotal = (currentTotal + annualSave) * (1 + roi);
+                
+                if (age === retAge - 1) {
+                    assetsAtRetirement = currentTotal;
+                }
+            } else {
+                const inflatedRetExp = (retExpToday * 12) * inflationFactor;
+                currentTotal = (currentTotal - inflatedRetExp) * (1 + roi);
+            }
+            data.push(Math.round(currentTotal > 0 ? currentTotal : 0));
+        }
+
+        const yearsToRetire = retAge - curAge;
+        const retirementDuration = endAge - retAge + 1;
+        const realRate = (1 + roi) / (1 + inf) - 1; 
+        
+        const maxMonthlyToday = (assetsAtRetirement / (Math.pow(1 + inf, yearsToRetire))) * (realRate / (1 - Math.pow(1 + realRate, -retirementDuration))) / 12;
+
+        document.getElementById('result-area').style.display = 'block';
+        document.getElementById('resFinalAssets').innerText = Math.round(assetsAtRetirement).toLocaleString() + ' 萬';
+        document.getElementById('resMaxAllowance').innerText = maxMonthlyToday.toFixed(1) + ' 萬';
+        
+        const isSafe = retExpToday <= maxMonthlyToday;
+        const statusEl = document.getElementById('resStatus');
+        statusEl.innerText = isSafe ? '安全' : '預警';
+        statusEl.style.color = isSafe ? 'var(--success-green)' : 'var(--danger-red)';
+
+        updateAnalysis(isSafe, monInc, monExp, retExpToday, curAge, retAge, currentTotal, maxMonthlyToday);
+        drawChart(labels, data, retAge - curAge);
+
+        setTimeout(() => {
+            window.scrollTo({ top: document.getElementById('result-area').offsetTop - 20, behavior: 'smooth' });
+        }, 100);
+    }
+
+    function updateAnalysis(isSafe, monInc, monExp, retExpToday, curAge, retAge, finalAssets, maxMonthlyToday) {
+        const directionList = document.getElementById('directionList');
+        const riskList = document.getElementById('riskList');
+        directionList.innerHTML = '';
+        riskList.innerHTML = '';
+
+        if (isSafe) {
+            directionList.innerHTML += `<li><strong>資產配置：</strong>目前的結果基於 5% 穩定投報率，您的配置效率目前優於支出增長。</li>`;
+            directionList.innerHTML += `<li><strong>餘裕規劃：</strong>今日價值月上限達 ${maxMonthlyToday.toFixed(1)}萬，資產安全度高。</li>`;
+            directionList.innerHTML += `<li><strong>優化方向：</strong>可考慮適度配置低波動資產（如債券）以鎖定目前的獲利。</li>`;
+        } else {
+            directionList.innerHTML += `<li><strong>警訊：</strong>在 5% 投報率假設下，資產無法覆蓋您的退休支出需求（缺口約 ${(retExpToday - maxMonthlyToday).toFixed(1)}萬/月）。</li>`;
+            directionList.innerHTML += `<li><strong>進階策略：</strong>若風險承受度允許，建議評估具有更高長期回報（如 7-8%）的多元投資組合。</li>`;
+            directionList.innerHTML += `<li><strong>開源節流：</strong>建議將目前的儲蓄率提升，以增加退休時的複利基數。</li>`;
+        }
+
+        riskList.innerHTML += `<li><strong>投報穩定性風險：</strong>本結果假設年化 5% 穩定增長，但現實市場存在波動。若遇大環境下行，5% 可能無法達成，需預留應急金。</li>`;
+        riskList.innerHTML += `<li><strong>購買力風險：</strong>2% 通膨是保守預估。若長期通膨高於此數值，退休後的實質購買力將進一步萎縮。</li>`;
+        
+        if (isSafe) {
+            riskList.innerHTML += `<li><strong>過度樂觀風險：</strong>結果雖屬安全，但需警惕「非線性波動」，即退休初期若遇市場回撤，將大幅縮短資產壽命。</li>`;
+        } else {
+            riskList.innerHTML += `<li><strong>長壽風險：</strong>根據 5% 演算，您的資金將在 90 歲前枯竭，面臨高齡財務斷層。</li>`;
+        }
+    }
+
+    function drawChart(labels, data, retirementIndex) {
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '預估資產淨值',
+                    data: data,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.05)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 2,
+                    pointBackgroundColor: (context) => context.dataIndex === retirementIndex ? '#dc2626' : '#2563eb'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: '#64748b' } },
+                    y: { beginAtZero: true, grid: { color: '#e2e8f0' }, ticks: { callback: v => v + ' 萬' } }
+                }
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
